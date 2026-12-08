@@ -1,9 +1,13 @@
 export const $ = (id) => document.getElementById(id);
+
 export function notify(message, error = false) {
-  $("status").textContent = message;
-  $("status").classList.toggle("error", error);
+  const status = $("status");
+  status.textContent = message;
+  status.classList.toggle("error", error);
+  status.classList.toggle("warn", !error && String(message).includes("冲突"));
 }
-export async function api(path, data) {
+
+async function request(path, data) {
   const response = await fetch(
     path,
     data === undefined
@@ -19,11 +23,22 @@ export async function api(path, data) {
     throw new Error(
       typeof body.detail === "string"
         ? body.detail
-        : `请求失败（${response.status}）`,
+        : body.detail && typeof body.detail === "object"
+          ? JSON.stringify(body.detail)
+          : `请求失败（${response.status}）`,
     );
   }
   return response.json();
 }
+
+export function api(path, data) {
+  return request(path, data);
+}
+
+export function getJson(path) {
+  return request(path, undefined);
+}
+
 export function action(element, event, fn) {
   let busy = false;
   element.addEventListener(event, async (e) => {
@@ -41,6 +56,7 @@ export function action(element, event, fn) {
     }
   });
 }
+
 export function list(items, render, empty) {
   const nodes = items.map((item) => {
     const article = document.createElement("article");
@@ -48,4 +64,10 @@ export function list(items, render, empty) {
     return article;
   });
   $("items").replaceChildren(...(nodes.length ? nodes : [empty]));
+}
+
+export function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch],
+  );
 }

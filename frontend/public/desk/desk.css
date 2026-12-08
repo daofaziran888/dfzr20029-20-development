@@ -151,3 +151,107 @@ body {
   --accent: #574683;
   background: #f4f1f6;
 }
+
+/* ===== 签认冲突核对台 ===== */
+output.warn {
+  color: #9a5b06;
+}
+.conflict-title {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+.conflict-msg {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #fff6e8;
+  border: 1px solid #e6c48a;
+  border-radius: 8px;
+  color: #7a4a05;
+  font-weight: 500;
+}
+#conflict-panel {
+  border: 1px solid #e0b36b;
+  background: #fffdf8;
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 8px;
+}
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.badge-open {
+  background: #fdeecd;
+  color: #8a5200;
+  border: 1px solid #e6c48a;
+}
+.badge-done {
+  background: #e7f0ec;
+  color: #166554;
+  border: 1px solid #b9d4cb;
+}
+.badge-effective {
+  background: #166554;
+  color: #fff;
+}
+.label-chip {
+  display: inline-block;
+  padding: 1px 10px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 13px;
+  background: #ece8f6;
+  color: #4a3a78;
+}
+.label-正面 { background: #e6f4ea; color: #1e6b3a; }
+.label-负面 { background: #fbe7e6; color: #9c2b25; }
+.label-中性 { background: #e8eef7; color: #2c4a78; }
+.eff-label { color: var(--accent); }
+.signoff-row,
+.conflict-card,
+.writeoff-row {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.signoff-row:first-child,
+.conflict-card:first-child,
+.writeoff-row:first-child {
+  border-top: 0;
+}
+.signoff-row.is-effective {
+  background: #f2f8f5;
+  border-radius: 8px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.signoff-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.conflict-text {
+  color: var(--muted);
+  margin: 6px 0;
+}
+.muted {
+  color: var(--muted);
+}
+#conflict-list .controls {
+  margin-top: 6px;
+}
+#writeoff-result {
+  margin-top: 12px;
+}
+#conflict-actions {
+  margin-top: 14px;
+}
+@media (max-width: 520px) {
+  #conflict-actions button { flex-grow: 1; }
+}

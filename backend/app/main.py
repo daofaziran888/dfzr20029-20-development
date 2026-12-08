@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.triage_feature import router as feature_router
+from app.triage_conflict import router as conflict_router
 from app.config import settings
 from app.routers import ROUTERS
 from app.store import store
@@ -38,5 +39,8 @@ def overview() -> dict[str, object]:
 # 资源路由含 /api/{module}，必须放在 health / overview 之后注册，
 # 否则固定路径会被动态路径抢先匹配。
 app.include_router(feature_router)
+# 签认冲突核对 / 待复核清单 / 校准核销 / 候选评估回调，路径均在 /api/triage 下，
+# 必须先于通用资源路由注册，避免 /api/triage/<固定段> 被 /api/{module}/{entry_id} 吞掉。
+app.include_router(conflict_router)
 for module in ROUTERS:
     app.include_router(module.router)

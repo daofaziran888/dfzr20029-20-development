@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/triage", tags=["情感分类"])
@@ -204,7 +204,7 @@ def recent():
             dict(r)
             for r in db.execute("SELECT * FROM feedback ORDER BY id DESC LIMIT 50")
         ]
-        # 统计分布
+        # 统计分布：以裁决后的实际生效标签为准（冲突中未确认的建议不会改写 reviewed）
         stats = {"正面": 0, "负面": 0, "中性": 0, "未确定": 0}
         for item in items:
             label = item.get("reviewed") or item.get("suggested") or "未确定"
@@ -212,33 +212,61 @@ def recent():
                 stats[label] += 1
             else:
                 stats["未确定"] += 1
-        return {
-            "labels": list(SAMPLES),
-            "items": items,
-            "stats": stats,
-            "model_version": "sentiment-v1.0",
-        }
+    # 补上冲突核对/版本信息，保证工作台与近期列表口径一致
+    try:
+        from app.triage_conflict import enrich_recent_items
+
+        items = enrich_recent_items(items)
+    except Exception:  # noqa: BLE001 - 增强字段失败不影响列表主流程
+        pass
+    return {
+        "labels": list(SAMPLES),
+        "items": items,
+        "stats": stats,
+        "model_version": "sentiment-v1.0",
+    }
 
 
 @router.post("/{item_id}/review")
-def review(item_id: int, item: SentimentReview):
-    if item.label not in SAMPLES:
+async def review(item_id: int, request: Request):
+    """人工签认入口。
+
+    历史契约保持不变：请求体 ``{"label": "正面|负面|中性", ...}``，返回
+    ``id/reviewed/original_suggested/original_score/corrected``。
+
+    并发场景下本入口改为走冲突核对服务：携带 reviewer/request_id/base_version/
+    confirm 等字段时，同一反馈的冲突签认不会再被后到页面静默覆盖；未显式确认的
+    更正只登记为冲突建议，``reviewed`` 返回裁决后的真实生效标签。
+    """
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        raise HTTPException(422, "请求体必须是 JSON 对象")
+    if not isinstance(body, dict):
+        raise HTTPException(422, "请求体必须是 JSON 对象")
+    label = body.get("label")
+    if label not in SAMPLES:
         raise HTTPException(422, "未知情感类别")
-    with closing(connect()) as db, db:
-        row = db.execute("SELECT * FROM feedback WHERE id=?", (item_id,)).fetchone()
-        if not row:
-            raise HTTPException(404, "反馈不存在")
-        db.execute(
-            "UPDATE feedback SET reviewed=?, confidence_correction=? WHERE id=?",
-            (item.label, item.confidence_correction, item_id),
-        )
-        return dict(
-            id=item_id,
-            reviewed=item.label,
-            original_suggested=row["suggested"],
-            original_score=row["score"],
-            corrected=(row["suggested"] != item.label),
-        )
+
+    from app.triage_conflict import ConflictError, submit_signoff
+
+    payload = dict(body)
+    payload.setdefault("feedback_id", item_id)
+    try:
+        result = submit_signoff(payload)
+    except ConflictError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    # 兼容旧测试/旧页面的响应契约：顶层保留 review/corrected 等字段，
+    # 同时展开冲突核对、回执与裁决信息。
+    return {
+        "id": item_id,
+        "reviewed": result.get("reviewed"),
+        "original_suggested": result.get("original_suggested"),
+        "original_score": result.get("original_score"),
+        "corrected": result.get("corrected", False),
+        **{k: v for k, v in result.items() if k not in {"id", "reviewed", "original_suggested", "original_score", "corrected"}},
+    }
 
 
 @router.get("/stats")
@@ -252,10 +280,25 @@ def triage_stats():
         low_confidence = db.execute(
             "SELECT COUNT(*) as cnt FROM feedback WHERE score < 0.15 AND suggested IS NOT NULL"
         ).fetchone()["cnt"]
+        conflict_open = 0
+        conflict_total = 0
+        pending_queue = 0
+        try:
+            conflict_open = db.execute("SELECT COUNT(*) as cnt FROM conflicts WHERE status='open'").fetchone()["cnt"]
+            conflict_total = db.execute("SELECT COUNT(*) as cnt FROM conflicts").fetchone()["cnt"]
+            pending_queue = db.execute(
+                "SELECT COUNT(*) as cnt FROM queue_items WHERE status NOT LIKE '已裁决%'"
+            ).fetchone()["cnt"]
+        except sqlite3.OperationalError:
+            # 冲突治理表尚未创建时（例如直接调用旧库）保持基础统计可用
+            pass
         return {
             "total_predictions": total,
             "reviewed_count": reviewed,
             "low_confidence_count": low_confidence,
             "review_rate": round(reviewed / total * 100, 1) if total else 0,
             "classification_labels": list(SAMPLES.keys()),
+            "open_conflict_count": conflict_open,
+            "conflict_count": conflict_total,
+            "pending_review_count": pending_queue or conflict_open,
         }

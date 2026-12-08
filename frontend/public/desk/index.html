@@ -1,8 +1,9 @@
 <!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#166554"><title>网络舆情智能预警平台</title><link rel="stylesheet" href="./desk.css">
-</head><body><main><header><a href="/source">业务模块</a><h1>网络舆情智能预警平台</h1><p>输入一条反馈，核对相近样本，复核后用于后续分类。</p></header>
-<output id="status" aria-live="polite"></output><section>
+<meta name="theme-color" content="#166554"><title>网络舆情智能预警平台 · 签认冲突核对台</title><link rel="stylesheet" href="./desk.css">
+</head><body><main><header><a href="/source">业务模块</a><h1>网络舆情智能预警平台</h1><p>输入一条反馈，核对相近样本，复核后用于后续分类。同一反馈的并发签认会自动冲突核对，只有显式确认的更正才进入训练。</p></header>
+<output id="status" aria-live="polite"></output>
+<section>
   <h2>分析反馈</h2>
   <form id="form">
     <label
@@ -21,12 +22,43 @@
   <p id="prediction"></p>
   <p id="example"></p>
   <form id="review">
+    <label>经办人（窗口身份，甲/乙/晨班/晚班可区分）<input id="reviewer" maxlength="20" placeholder="例如：乙" autocomplete="off"></label>
     <label>人工确认的主题<select id="label"></select></label
-    ><button>保存复核</button>
+    ><button id="save-review" type="submit">保存复核</button>
   </form>
+  <p><small>若该反馈已被其他窗口签认且标签不同，本次提交会登记为冲突待确认建议，不会静默覆盖已生效标签。</small></p>
+</section>
+<section id="conflict-section" hidden data-testid="conflict-section">
+  <h2>冲突核对</h2>
+  <form id="check-form" class="controls">
+    <label style="flex:1;min-width:220px">反馈编号<input id="check-id" type="number" min="1" placeholder="输入 feedback 编号后核对"></label>
+    <button class="secondary" id="check-btn" type="submit" data-testid="conflict-check-btn">核对刚发生的签认</button>
+  </form>
+  <div id="conflict-panel" hidden data-testid="conflict-panel" aria-live="polite">
+    <p id="conflict-title" class="conflict-title"></p>
+    <div id="conflict-body"></div>
+    <div class="controls" id="conflict-actions">
+      <button id="confirm-new" type="button" data-testid="confirm-correction">明确确认更正为新标签</button>
+      <button class="secondary" id="uphold-old" type="button" data-testid="uphold-earlier">维持当前生效标签</button>
+      <button class="secondary" id="recheck-conflict" type="button">刷新核对结果</button>
+    </div>
+  </div>
+</section>
+<section>
+  <h2>待核对冲突与待复核清单 <small id="pending-summary"></small></h2>
+  <div id="conflict-list" data-testid="conflict-list"></div>
 </section>
 <section>
   <h2>近期反馈</h2>
   <div id="items"></div>
+</section>
+<section id="calibration-section">
+  <h2>校准核销（本轮名额）</h2>
+  <form id="writeoff-form" class="controls">
+    <label style="flex:1;min-width:180px">冲突编号<input id="writeoff-conflict-id" type="number" min="1" placeholder="冲突单编号"></label>
+    <label style="width:120px">名额上限<input id="writeoff-quota" type="number" min="0" value="1"></label>
+    <button type="submit" data-testid="writeoff-btn">按名额核销并给出补核</button>
+  </form>
+  <div id="writeoff-result" data-testid="writeoff-result"></div>
 </section>
 </main><script type="module" src="./main.js"></script></body></html>
